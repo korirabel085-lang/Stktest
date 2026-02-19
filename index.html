@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cyber Luxe Wallet</title>
+
+<style>
+/* ===== RESET ===== */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Inter", sans-serif;
+}
+
+/* ===== BACKGROUND CYBER LUXE ===== */
+body {
+  background: radial-gradient(circle at top, #020617, #000000);
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  overflow: hidden;
+}
+
+/* Animated grid */
+body::before {
+  content: "";
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255,255,255,0.03) 0px,
+    rgba(255,255,255,0.03) 1px,
+    transparent 1px,
+    transparent 40px
+  ),
+  repeating-linear-gradient(
+    90deg,
+    rgba(255,255,255,0.03) 0px,
+    rgba(255,255,255,0.03) 1px,
+    transparent 1px,
+    transparent 40px
+  );
+  animation: moveGrid 20s linear infinite;
+}
+
+@keyframes moveGrid {
+  from { transform: translate(0,0); }
+  to { transform: translate(-200px,-200px); }
+}
+
+/* ===== WALLET CARD ===== */
+.wallet {
+  position: relative;
+  width: 420px;
+  background: rgba(10, 10, 20, 0.95);
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: 0 0 40px rgba(0, 255, 200, 0.15), inset 0 0 30px rgba(255,255,255,0.03);
+  border: 1px solid rgba(0,255,255,0.15);
+  backdrop-filter: blur(15px);
+  animation: glow 4s infinite alternate;
+  z-index: 2;
+}
+
+@keyframes glow {
+  from { box-shadow: 0 0 20px cyan; }
+  to { box-shadow: 0 0 45px magenta; }
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.header h2 {
+  font-size: 18px;
+  color: #00ffff;
+  letter-spacing: 1px;
+}
+
+.header span {
+  font-size: 12px;
+  background: linear-gradient(135deg, gold, orange);
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: black;
+  font-weight: bold;
+}
+
+/* Balance Card */
+.balance {
+  background: linear-gradient(135deg, #00ffff, #ff00ff);
+  padding: 15px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: bold;
+  color: black;
+  margin-bottom: 18px;
+  box-shadow: 0 0 20px rgba(0,255,255,0.5);
+}
+
+/* Inputs */
+input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+  background: #020617;
+  border: 1px solid rgba(0,255,255,0.2);
+  color: white;
+  margin-top: 10px;
+  outline: none;
+}
+
+input:focus {
+  border-color: magenta;
+  box-shadow: 0 0 10px magenta;
+}
+
+small {
+  color: #f87171;
+  display: none;
+  font-size: 12px;
+}
+
+/* Buttons */
+button {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #00ffff, #ff00ff);
+  color: black;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: 0.3s;
+}
+
+button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 15px magenta;
+}
+
+.retry-btn {
+  background: linear-gradient(135deg, red, darkred);
+  display: none;
+}
+
+/* Spinner */
+.spinner {
+  display: none;
+  margin: 12px auto;
+  border: 4px solid rgba(255,255,255,0.2);
+  border-top: 4px solid cyan;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Status */
+.status {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.success { color: #22c55e; }
+.error { color: #f87171; }
+.pending { color: #facc15; }
+
+</style>
+</head>
+
+<body>
+
+<div class="wallet">
+  <div class="header">
+    <h2>💎 Cyber Luxe Wallet</h2>
+    <span>MPESA</span>
+  </div>
+
+  <div class="balance">Balance: KES 0.00</div>
+
+  <input id="phone" placeholder="2547XXXXXXXX" />
+  <small id="phoneError">Invalid phone number</small>
+
+  <input id="amount" type="number" placeholder="Amount (KES)" />
+  <small id="amountError">Enter valid amount</small>
+
+  <button id="payBtn">⚡ Send Payment</button>
+  <button id="retryBtn" class="retry-btn">🔁 Retry Payment</button>
+
+  <div class="spinner" id="spinner"></div>
+
+  <div class="status pending" id="statusText"></div>
+</div>
+
+<script>
+const phoneInput = document.getElementById("phone");
+const amountInput = document.getElementById("amount");
+const payBtn = document.getElementById("payBtn");
+const retryBtn = document.getElementById("retryBtn");
+const spinner = document.getElementById("spinner");
+const statusText = document.getElementById("statusText");
+
+const phoneError = document.getElementById("phoneError");
+const amountError = document.getElementById("amountError");
+
+let reference = null;
+let pollingInterval = null;
+
+// Validation
+function validatePhone() {
+  const phone = phoneInput.value.trim();
+  if (!/^2547\d{8}$/.test(phone)) {
+    phoneError.style.display = "block";
+    return false;
+  }
+  phoneError.style.display = "none";
+  return true;
+}
+
+function validateAmount() {
+  const amount = amountInput.value;
+  if (amount <= 0) {
+    amountError.style.display = "block";
+    return false;
+  }
+  amountError.style.display = "none";
+  return true;
+}
+
+phoneInput.addEventListener("input", validatePhone);
+amountInput.addEventListener("input", validateAmount);
+
+// Start Payment
+async function startPayment() {
+  if (!validatePhone() || !validateAmount()) return;
+
+  reference = "INV-" + Date.now();
+
+  spinner.style.display = "block";
+  statusText.textContent = "Initiating encrypted STK push...";
+  statusText.className = "status pending";
+  payBtn.disabled = true;
+
+  try {
+    const res = await fetch("https://server-hqaw.onrender.com/stk-push", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phone: phoneInput.value,
+        amount: amountInput.value,
+        reference: reference
+      })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      statusText.textContent = "Awaiting wallet confirmation...";
+      startPolling();
+    } else {
+      throw new Error("STK failed");
+    }
+
+  } catch (e) {
+    statusText.textContent = "Transaction rejected by gateway";
+    statusText.className = "status error";
+    retryBtn.style.display = "block";
+  }
+
+  spinner.style.display = "none";
+}
+
+// Poll payment status
+function startPolling() {
+  pollingInterval = setInterval(async () => {
+    try {
+      const res = await fetch("https://server-hqaw.onrender.com/check-status?ref=" + reference);
+      const data = await res.json();
+
+      if (data.status === "success") {
+        statusText.textContent = "Payment Verified ✔";
+        statusText.className = "status success";
+        clearInterval(pollingInterval);
+      }
+
+      if (data.status === "failed") {
+        statusText.textContent = "Payment Failed ✖";
+        statusText.className = "status error";
+        clearInterval(pollingInterval);
+        retryBtn.style.display = "block";
+      }
+
+    } catch (err) {
+      console.log("Polling error", err);
+    }
+  }, 4000);
+}
+
+// Retry
+retryBtn.onclick = () => {
+  retryBtn.style.display = "none";
+  startPayment();
+};
+
+payBtn.onclick = startPayment;
+</script>
+
+</body>
+</html>
